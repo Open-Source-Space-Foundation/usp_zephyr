@@ -111,6 +111,86 @@ static void sx126x_hal_check_device_ready( const void* context )
  * --- PUBLIC FUNCTIONS DEFINITION ---------------------------------------------
  */
 
+/*
+ * External RF-switch toggle helper.
+ *
+ * Called in sx126x_hal_write() before each SPI opcode transaction so the
+ * TX-EN / RX-EN lines track the radio mode without requiring a mode-callback
+ * hook (USP's SX126x HAL layer has none).
+ *
+ * Opcode table (SX126x datasheet §13.1):
+ *   TX-class  (TX-EN=1, RX-EN=0):
+ *     0x83  SetTx
+ *     0xD1  SetTxContinuousWave
+ *     0xD2  SetTxInfinitePreamble
+ *   RX-class  (TX-EN=0, RX-EN=1):
+ *     0x82  SetRx
+ *     0x94  SetRxDutyCycle
+ *     0xC5  SetCad
+ *   Inactive  (TX-EN=0, RX-EN=0):
+ *     0x84  SetSleep
+ *     0x80  SetStandby
+ *   All other opcodes leave the switch state unchanged.
+ */
+static void sx126x_hal_update_rf_switch( const struct sx126x_hal_context_cfg_t* config, uint8_t opcode )
+{
+    bool tx_active;
+    bool rx_active;
+
+    switch( opcode )
+    {
+    case 0x83: /* SetTx */
+    case 0xD1: /* SetTxContinuousWave */
+    case 0xD2: /* SetTxInfinitePreamble */
+        tx_active = true;
+        rx_active = false;
+        break;
+
+    case 0x82: /* SetRx */
+    case 0x94: /* SetRxDutyCycle */
+    case 0xC5: /* SetCad */
+        tx_active = false;
+        rx_active = true;
+        break;
+
+    case 0x84: /* SetSleep */
+    case 0x80: /* SetStandby */
+        tx_active = false;
+        rx_active = false;
+        break;
+
+    default:
+        /* No switch change for config/status opcodes */
+        return;
+    }
+
+    /* Deassert the path we are leaving before asserting the new one to
+     * avoid momentarily enabling both PA and LNA simultaneously.
+     */
+    if( config->tx_enable.port )
+    {
+        if( !tx_active )
+        {
+            gpio_pin_set_dt( &config->tx_enable, 0 );
+        }
+    }
+    if( config->rx_enable.port )
+    {
+        if( !rx_active )
+        {
+            gpio_pin_set_dt( &config->rx_enable, 0 );
+        }
+    }
+    if( config->tx_enable.port && tx_active )
+    {
+        gpio_pin_set_dt( &config->tx_enable, 1 );
+    }
+    if( config->rx_enable.port && rx_active )
+    {
+        gpio_pin_set_dt( &config->rx_enable, 1 );
+    }
+}
+
 sx126x_hal_status_t sx126x_hal_write( const void* context, const uint8_t* command, const uint16_t command_length,
                                       const uint8_t* data, const uint16_t data_length )
 {
@@ -127,6 +207,13 @@ sx126x_hal_status_t sx126x_hal_write( const void* context, const uint8_t* comman
     const struct spi_buf_set tx_buf_set = { tx_bufs, .count = ARRAY_SIZE( tx_bufs ) };
 
     sx126x_hal_check_device_ready( context );
+
+    /* Toggle external RF switch before writing the mode-change opcode */
+    if( command_length > 0 )
+    {
+        sx126x_hal_update_rf_switch( config, command[0] );
+    }
+
     ret = spi_write_dt( &config->spi, &tx_buf_set );
     if( ret )
     {
