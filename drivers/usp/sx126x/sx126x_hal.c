@@ -101,6 +101,15 @@ static void sx126x_hal_check_device_ready( const void* context )
         gpio_pin_set_dt( cs, 1 );
         k_usleep( 100 );
         gpio_pin_set_dt( cs, 0 );
+
+        /* The chip takes up to ~340us (datasheet t_woff, warm start) after
+         * the wake-up NSS edge before it is ready. Polling BUSY immediately
+         * can sample it before the chip has asserted it, in which case the
+         * next command is clocked into a device still starting up and is
+         * silently ignored. Wait out the startup window before polling.
+         */
+        k_busy_wait( 500 );
+
         sx126x_hal_wait_on_busy( context );
         data->radio_status = RADIO_AWAKE;
     }
