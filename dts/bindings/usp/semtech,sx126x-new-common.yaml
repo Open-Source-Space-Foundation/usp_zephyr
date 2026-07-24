@@ -128,6 +128,30 @@ properties:
     required: false
     enum: [0, 1, 2, 3, 4, 5, 6, 7]
     description: |
-      The ramp-up time for the radio PA, between 0x0 (10us) to 0x07 (3400us). 
+      The ramp-up time for the radio PA, between 0x0 (10us) to 0x07 (3400us).
       If not provided, the driver will use the default, recommended time (40us).
       It is not recommended to modify this value.
+
+  tx-enable-gpios:
+    type: phandle-array
+    required: false
+    description: |
+      External RF-switch TX-enable GPIO.
+
+      When present, the driver asserts this pin active before any transmit-class
+      operation (SetTx / SetTxContinuousWave / SetTxInfinitePreamble) and
+      deasserts it on standby, sleep, and receive-class operations. Use this for
+      modules such as the EBYTE E22-400M30S (SX1262) that drive an external
+      RF switch with a dedicated TX-EN line instead of using DIO2.
+
+      Must not be combined with dio2-as-rf-switch.
+
+  rx-enable-gpios:
+    type: phandle-array
+    required: false
+    description: |
+      External RF-switch RX-enable GPIO.
+
+      When present, the driver asserts this pin active before any receive-class
+      operation (SetRx / SetRxDutyCycle / SetCad) and deasserts it on standby,
+      sleep, and transmit-class operations. Pair with tx-enable-gpios.
