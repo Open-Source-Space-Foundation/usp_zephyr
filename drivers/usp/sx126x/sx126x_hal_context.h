@@ -72,6 +72,16 @@ struct sx126x_hal_context_cfg_t
     struct gpio_dt_spec dio3; /* DIO3 pin */
 
     bool                                 dio2_as_rf_switch;
+
+    /* External RF-switch GPIOs (optional; absent when port == NULL).
+     * tx_enable is asserted during TX-class operations; rx_enable during RX.
+     * Both are deasserted on standby/sleep/init.
+     * These are mutually exclusive with dio2-as-rf-switch in hardware but
+     * the driver does not enforce that — user must not set both in DT.
+     */
+    struct gpio_dt_spec tx_enable; /* TX-EN line, e.g. EBYTE E22-400M30S pin 12 */
+    struct gpio_dt_spec rx_enable; /* RX-EN line, e.g. EBYTE E22-400M30S pin 11 */
+
     struct sx126x_hal_context_tcxo_cfg_t tcxo_cfg; /* TCXO config, says if dio3-tcxo */
     uint8_t                              capa_xta; /* set to 0xFF if not configured*/
     uint8_t                              capa_xtb; /* set to 0xFF if not configured*/

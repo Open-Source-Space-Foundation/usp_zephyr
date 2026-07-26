@@ -239,6 +239,26 @@ static int sx126x_init( const struct device* dev )
         }
     }
 
+    /* External RF-switch GPIOs — configure as outputs, inactive (both paths off) */
+    if( config->tx_enable.port )
+    {
+        ret = gpio_pin_configure_dt( &config->tx_enable, GPIO_OUTPUT_INACTIVE );
+        if( ret < 0 )
+        {
+            LOG_ERR( "Could not configure tx-enable gpio" );
+            return ret;
+        }
+    }
+    if( config->rx_enable.port )
+    {
+        ret = gpio_pin_configure_dt( &config->rx_enable, GPIO_OUTPUT_INACTIVE );
+        if( ret < 0 )
+        {
+            LOG_ERR( "Could not configure rx-enable gpio" );
+            return ret;
+        }
+    }
+
     data->radio_status               = RADIO_AWAKE;
     data->tx_power_offset_db_current = config->tx_power_offset_db;
 
@@ -366,6 +386,8 @@ static int sx126x_pm_action( const struct device* dev, enum pm_device_action act
         CONFIGURE_GPIO_IF_IN_DT( node_id, dio1, dio1_gpios ) CONFIGURE_GPIO_IF_IN_DT( node_id, dio2, dio2_gpios )      \
             CONFIGURE_GPIO_IF_IN_DT( node_id, dio3, dio3_gpios )                                                       \
                 .dio2_as_rf_switch = DT_PROP( node_id, dio2_as_rf_switch ),                                            \
+        CONFIGURE_GPIO_IF_IN_DT( node_id, tx_enable, tx_enable_gpios )                                                \
+        CONFIGURE_GPIO_IF_IN_DT( node_id, rx_enable, rx_enable_gpios )                                                \
         SX126X_CFG_TCXO( node_id ), .capa_xta = DT_PROP_OR( node_id, xtal_capacitor_value_xta, 0xFF ),                 \
         .capa_xtb = DT_PROP_OR( node_id, xtal_capacitor_value_xtb, 0xFF ), .reg_mode = DT_PROP( node_id, reg_mode ),   \
         .tx_power_offset_db = DT_PROP_OR( node_id, tx_power_offset, 0 ),                                               \
